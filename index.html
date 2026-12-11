@@ -1,0 +1,1927 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Form2MD Studio — 다중 서식 마크다운 & 통합 변수 자동화</title>
+  <!-- Client-side parsers & utilities -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cfb/1.2.2/cfb.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #7c3aed;
+      --accent-soft: #f5f3ff;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --danger: #dc2626;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      background: var(--primary);
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      letter-spacing: -0.3px;
+    }
+    .brand h1 {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .brand span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Buttons */
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    button:hover:not(:disabled) {
+      background: var(--surface-alt);
+      border-color: #cbd5e1;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    button.btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+    button.btn-success {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+    button.btn-success:hover:not(:disabled) {
+      background: #047857;
+    }
+    button.btn-accent {
+      background: var(--accent-soft);
+      border-color: #ddd6fe;
+      color: var(--accent);
+    }
+    button.btn-accent:hover:not(:disabled) {
+      background: #ede9fe;
+    }
+    button.btn-sm {
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+    button.btn-danger-ghost {
+      color: var(--danger);
+      border-color: transparent;
+      background: transparent;
+      padding: 4px 6px;
+    }
+    button.btn-danger-ghost:hover {
+      background: #fef2f2;
+    }
+
+    /* Main 3-Column Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 290px 1fr 370px;
+      gap: 12px;
+      padding: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .badge-warn { background: var(--warn-soft); color: var(--warn); }
+    .badge-success { background: var(--success-soft); color: var(--success); }
+    .badge-accent { background: var(--accent-soft); color: var(--accent); }
+
+    /* Left Panel: Upload & File List */
+    .dropzone {
+      margin: 12px;
+      padding: 18px 12px;
+      border: 2px dashed #cbd5e1;
+      border-radius: 9px;
+      background: var(--surface-alt);
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .dropzone-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .dropzone-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+    .file-options {
+      padding: 0 12px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .file-options label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .file-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .file-item {
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .file-item:hover {
+      border-color: #93c5fd;
+      background: #f8fafc;
+    }
+    .file-item.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .file-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .file-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+    .file-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .ext-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .ext-hwpx, .ext-hwp { background: #dbeafe; color: #1e40af; }
+    .ext-docx, .ext-doc { background: #e0e7ff; color: #3730a3; }
+    .ext-pdf { background: #fee2e2; color: #991b1b; }
+
+    /* Center Panel: Editor & Preview */
+    .editor-toolbar {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: #fff;
+      flex-shrink: 0;
+    }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--surface-alt);
+      padding: 3px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 5px;
+      color: var(--text-muted);
+    }
+    .tab-btn.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .editor-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      position: relative;
+    }
+    textarea#mdEditor {
+      width: 100%;
+      height: 100%;
+      border: none;
+      resize: none;
+      padding: 16px;
+      font-family: 'JetBrains Mono', 'D2Coding', Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.65;
+      color: #1e293b;
+      outline: none;
+      background: #fcfcfd;
+    }
+    #mdPreview {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px;
+      line-height: 1.65;
+      font-size: 14px;
+      display: none;
+    }
+    #mdPreview h1, #mdPreview h2, #mdPreview h3 {
+      margin: 14px 0 8px;
+      color: #0f172a;
+    }
+    #mdPreview p { margin-bottom: 10px; }
+    #mdPreview table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 13px;
+    }
+    #mdPreview th, #mdPreview td {
+      border: 1px solid #94a3b8;
+      padding: 7px 10px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    #mdPreview th {
+      background: #f1f5f9;
+      font-weight: 700;
+    }
+    .var-chip {
+      display: inline-block;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #f59e0b;
+      border-radius: 4px;
+      padding: 0 5px;
+      font-family: monospace;
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+
+    /* Right Panel: Global Variable Manager */
+    .var-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .similarity-box {
+      border: 1px solid #ddd6fe;
+      background: var(--accent-soft);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .similarity-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cluster-card {
+      background: #fff;
+      border: 1px solid #e9d5ff;
+      border-radius: 6px;
+      padding: 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .cluster-card:last-child { margin-bottom: 0; }
+    .cluster-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+    .cluster-tag {
+      background: #f3e8ff;
+      color: #6b21a8;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 11.5px;
+    }
+    .cluster-action {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .cluster-action input {
+      flex: 1;
+      padding: 4px 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font-size: 12px;
+      font-family: monospace;
+    }
+
+    .var-controls {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .var-controls input[type="text"] {
+      flex: 1;
+      padding: 6px 9px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12.5px;
+    }
+    .var-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .var-row {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .var-row-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .var-name-input {
+      flex: 1;
+      font-family: monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1e3a8a;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 4px 7px;
+    }
+    .var-name-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #fff;
+    }
+    .var-sources {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .source-pill {
+      background: #f1f5f9;
+      padding: 1px 6px;
+      border-radius: 4px;
+      max-width: 150px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .notice-banner {
+      margin: 8px 12px 0;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--warn-soft);
+      border: 1px solid #fde68a;
+      color: #92400e;
+      font-size: 11.5px;
+      line-height: 1.45;
+      display: none;
+    }
+
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 24px;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.18);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 999;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 1100px) {
+      body { height: auto; overflow: auto; }
+      .workspace {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+      .panel { min-height: 420px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">Form2MD</div>
+    <div>
+      <h1>다중 서식 마크다운 & 통합 변수 자동화 스튜디오</h1>
+      <span>HWPX · DOCX · PDF · HWP 일괄 변환 · 표 구조 재현 · {{변수}} 자동 추출 및 병합</span>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button onclick="document.getElementById('fileInput').click()" class="btn-primary">
+      + 서식 파일 일괄 추가
+    </button>
+    <button onclick="downloadSchemaOnly()" id="btnDownloadSchema" disabled>
+      변수목록(JSON/MD)
+    </button>
+    <button onclick="downloadAllZip()" id="btnDownloadZip" class="btn-success" disabled>
+      전체 마크다운 일괄 다운로드 (.ZIP)
+    </button>
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- 1. Left Panel: Multi-File Upload & Queue -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title">1. 업로드된 서식 <span class="badge" id="fileCountBadge">0개</span></div>
+      <button class="btn-sm" onclick="clearAllFiles()" id="btnClearFiles" disabled>초기화</button>
+    </div>
+
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+      <div class="dropzone-title">여기에 파일을 끌어다 놓거나 클릭</div>
+      <div class="dropzone-sub">
+        <strong>.hwpx, .docx, .pdf, .hwp, .html, .htmx, .md</strong><br/>
+        한 번에 수십 개 파일 다중 선택 업로드 가능
+      </div>
+      <input type="file" id="fileInput" multiple
+        accept=".pdf,.hwp,.hwpx,.docx,.doc,.html,.htmx,.txt,.md"
+        style="display:none" />
+    </div>
+
+    <div class="file-options">
+      <label>
+        <input type="checkbox" id="optTableBlanks" checked />
+        표(Table) 라벨 옆 빈칸을 <code>{{라벨명}}</code>으로 자동 치환
+      </label>
+      <label>
+        <input type="checkbox" id="optInlineBlanks" checked />
+        괄호 <code>( )</code> · 밑줄 <code>___</code> · 날짜 공란 자동 치환
+      </label>
+      <label>
+        <input type="checkbox" id="optDummyNames" />
+        예시 더미값(<code>홍길동</code>, <code>000-0000</code> 등)도 변수화
+      </label>
+    </div>
+
+    <div class="notice-banner" id="hwpNotice">
+      구형 <strong>.hwp</strong> 파일이 포함되었습니다. 브라우저 단독 파싱으로 텍스트와 표를 추출했으나, 한컴오피스에서 <strong>.hwpx</strong>로 일괄 변환 후 업로드하면 병합 셀·표 구조가 100% 정밀하게 재현됩니다.
+    </div>
+
+    <div class="file-list" id="fileList">
+      <div class="empty-state" style="font-size:12px;">
+        서식 파일을 업로드하면 자동으로<br/>표와 문단을 분석해 마크다운으로 변환합니다.
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Center Panel: Markdown Structure & Live Preview -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title" id="activeFileTitle">2. 서식 마크다운 변환 결과</div>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-sm" onclick="copyCurrentMd()" id="btnCopyMd" disabled>복사</button>
+        <button class="btn-sm btn-primary" onclick="downloadCurrentMd()" id="btnDownloadSingle" disabled>.md 다운로드</button>
+      </div>
+    </div>
+
+    <div class="editor-toolbar">
+      <div class="tabs">
+        <button class="tab-btn active" id="tabCode" onclick="switchView('code')">마크다운 코드 (편집)</button>
+        <button class="tab-btn" id="tabPreview" onclick="switchView('preview')">표·서식 미리보기</button>
+      </div>
+      <div style="display:flex; gap:5px; align-items:center;">
+        <button class="btn-sm btn-accent" onclick="wrapSelectionAsVar()" id="btnWrapVar" disabled>
+          선택 영역 → {{변수}} 지정
+        </button>
+        <button class="btn-sm" onclick="reparseCurrentFile()" id="btnReparse" disabled>
+          옵션 재적용
+        </button>
+      </div>
+    </div>
+
+    <div class="editor-body">
+      <div class="empty-state" id="editorEmptyState">
+        <div style="font-size:14px; font-weight:700; color:var(--text);">변환된 서식이 여기에 표시됩니다</div>
+        <div style="font-size:12.5px;">좌측에서 파일을 업로드하면 표의 행·열 구조를 유지한 마크다운과<br/>자동 탐지된 <code>{{변수}}</code> 위치를 즉시 확인할 수 있습니다.</div>
+      </div>
+      <textarea id="mdEditor" style="display:none;" placeholder="마크다운 내용..."></textarea>
+      <div id="mdPreview"></div>
+    </div>
+  </section>
+
+  <!-- 3. Right Panel: Global Variable Organizer & Merger -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title">3. 통합 {{변수}} 정리 & 병합 <span class="badge badge-accent" id="varCountBadge">0개</span></div>
+      <button class="btn-sm btn-accent" onclick="mergeCheckedVars()" id="btnMergeSelected" disabled>선택 병합</button>
+    </div>
+
+    <div class="var-scroll">
+      <!-- Similarity Merge Suggestions -->
+      <div class="similarity-box" id="similarityBox" style="display:none;">
+        <div class="similarity-title">
+          <span>유사 변수 자동 탐지 (통합 추천)</span>
+          <span class="badge badge-accent" id="clusterCountBadge">0건</span>
+        </div>
+        <div id="similarityClusters"></div>
+      </div>
+
+      <!-- Search & Filter -->
+      <div class="var-controls">
+        <input type="text" id="varSearchInput" placeholder="변수명 또는 서식명 검색..." oninput="renderVariablesPanel()" />
+      </div>
+
+      <!-- Master Variable List -->
+      <div class="var-list" id="varList">
+        <div class="empty-state" style="font-size:12px;">
+          모든 업로드 서식에서 추출된 <code>{{변수}}</code>가<br/>이곳에 통합 정리됩니다.<br/><br/>
+          변수명을 수정하거나 병합하면<br/>연결된 모든 서식에 동시 반영됩니다.
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // Configure PDF.js worker
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  // Application State
+  const state = {
+    docs: [], // { id, name, baseName, ext, file, rawBlocks, markdown }
+    activeDocId: null,
+    viewMode: 'code', // 'code' | 'preview'
+    checkedVars: new Set()
+  };
+
+  // Korean Semantic Synonym Groups for Smart Variable Merging
+  const SYNONYM_GROUPS = [
+    ['성명', '이름', '성함', '신청인성명', '채무자성명', '채권자성명', '대표자성명', '성명인'],
+    ['주민등록번호', '주민번호', '생년월일', '법인등록번호'],
+    ['주소', '현주소', '거주지', '도로명주소', '주민등록상주소', '송달장소', '소재지'],
+    ['연락처', '전화번호', '휴대폰', '휴대전화', '핸드폰', '연락처전화'],
+    ['이메일', '전자우편', '메일주소', 'email'],
+    ['작성일', '작성일자', '신청일', '신청일자', '제출일', '일자', '날짜'],
+    ['사건번호', '사건명', '사건표시'],
+    ['법원', '관할법원', '제출처', '법원명'],
+    ['금액', '청구금액', '원금', '합계금액', '총액', '채권액'],
+    ['상호', '회사명', '법인명', '기관명', '단체명'],
+    ['계좌번호', '은행계좌', '입금계좌', '예금계좌']
+  ];
+
+  // Utility: Toast Notification
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function escapeRegExp(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // Drag & Drop Wiring
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('dragover');
+  });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleFilesUpload(Array.from(e.dataTransfer.files));
+    }
+  });
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files.length > 0) {
+      handleFilesUpload(Array.from(e.target.files));
+      fileInput.value = '';
+    }
+  });
+
+  // Editor Live Sync
+  const mdEditor = document.getElementById('mdEditor');
+  mdEditor.addEventListener('input', () => {
+    const doc = getActiveDoc();
+    if (!doc) return;
+    doc.markdown = mdEditor.value;
+    renderFileList();
+    renderVariablesPanel();
+  });
+
+  function getActiveDoc() {
+    return state.docs.find(d => d.id === state.activeDocId) || null;
+  }
+
+  // =========================================================================
+  // 1. MULTI-FORMAT FILE PARSING (DOCX, HWPX, PDF, HWP, HTML/HTMX/MD)
+  // =========================================================================
+  async function handleFilesUpload(files) {
+    let addedCount = 0;
+    let hasLegacyHwp = false;
+
+    for (const file of files) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      const baseName = file.name.replace(/\.[^/.]+$/, '');
+      if (ext === 'hwp') hasLegacyHwp = true;
+
+      try {
+        const rawBlocks = await extractStructuredBlocks(file, ext);
+        const markdown = blocksToMarkdownWithVars(rawBlocks);
+        const id = 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+
+        state.docs.push({
+          id,
+          name: file.name,
+          baseName,
+          ext,
+          file,
+          rawBlocks,
+          markdown
+        });
+        if (!state.activeDocId) state.activeDocId = id;
+        addedCount++;
+      } catch (err) {
+        console.error('File parse error:', file.name, err);
+        showToast(`오류 (${file.name}): ${err.message || '파일 분석 실패'}`);
+      }
+    }
+
+    if (hasLegacyHwp) {
+      document.getElementById('hwpNotice').style.display = 'block';
+    }
+
+    if (addedCount > 0) {
+      refreshAllUI();
+      showToast(`${addedCount}개 서식 변환 및 변수 추출 완료`);
+    }
+  }
+
+  /**
+   * Returns normalized document blocks:
+   * - { type: 'heading', level: 1..3, text: string }
+   * - { type: 'paragraph', text: string }
+   * - { type: 'table', rows: string[][] }
+   */
+  async function extractStructuredBlocks(file, ext) {
+    const arrayBuffer = await file.arrayBuffer();
+
+    if (ext === 'docx') {
+      return await parseDocx(arrayBuffer);
+    }
+    if (ext === 'hwpx') {
+      return await parseHwpx(arrayBuffer);
+    }
+    if (ext === 'pdf') {
+      return await parsePdf(arrayBuffer);
+    }
+    if (ext === 'hwp') {
+      return await parseLegacyHwp(arrayBuffer);
+    }
+    if (['html', 'htmx'].includes(ext)) {
+      const text = new TextDecoder('utf-8').decode(arrayBuffer);
+      return parseHtmlToBlocks(text);
+    }
+    // .md, .txt, etc.
+    const text = new TextDecoder('utf-8').decode(arrayBuffer);
+    return parsePlainTextToBlocks(text);
+  }
+
+  // --- DOCX Parser (Direct XML traversal for exact table & empty cell fidelity) ---
+  async function parseDocx(arrayBuffer) {
+    const zip = await JSZip.loadAsync(arrayBuffer);
+    const docXmlFile = zip.file('word/document.xml');
+    if (!docXmlFile) throw new Error('유효한 DOCX 내부 구조를 찾을 수 없습니다.');
+
+    const xmlText = await docXmlFile.async('string');
+    const parser = new DOMParser();
+    const xmlDoc = parser.parseFromString(xmlText, 'application/xml');
+    const body = xmlDoc.getElementsByTagName('w:body')[0];
+    if (!body) return [];
+
+    const blocks = [];
+
+    function extractParagraphText(pNode) {
+      const texts = [];
+      const walk = (node) => {
+        if (node.nodeType !== 1) return;
+        const name = node.nodeName;
+        if (name === 'w:t') {
+          texts.push(node.textContent || '');
+        } else if (name === 'w:tab') {
+          texts.push(' ');
+        } else if (name === 'w:br') {
+          texts.push('\n');
+        } else {
+          for (const child of node.childNodes) walk(child);
+        }
+      };
+      walk(pNode);
+      return texts.join('').trim();
+    }
+
+    for (const child of body.childNodes) {
+      if (child.nodeType !== 1) continue;
+      if (child.nodeName === 'w:p') {
+        const text = extractParagraphText(child);
+        if (!text) continue;
+        const pStyle = child.getElementsByTagName('w:pStyle')[0];
+        const styleVal = pStyle ? (pStyle.getAttribute('w:val') || '') : '';
+        if (/Heading1|제목1/i.test(styleVal)) {
+          blocks.push({ type: 'heading', level: 1, text });
+        } else if (/Heading2|제목2/i.test(styleVal)) {
+          blocks.push({ type: 'heading', level: 2, text });
+        } else if (/Heading3|제목3/i.test(styleVal)) {
+          blocks.push({ type: 'heading', level: 3, text });
+        } else {
+          blocks.push({ type: 'paragraph', text });
+        }
+      } else if (child.nodeName === 'w:tbl') {
+        const rows = [];
+        const trNodes = Array.from(child.childNodes).filter(n => n.nodeName === 'w:tr');
+        for (const tr of trNodes) {
+          const rowCells = [];
+          const tcNodes = Array.from(tr.childNodes).filter(n => n.nodeName === 'w:tc');
+          for (const tc of tcNodes) {
+            const pNodes = Array.from(tc.childNodes).filter(n => n.nodeName === 'w:p');
+            const cellText = pNodes.map(extractParagraphText).filter(Boolean).join('<br>');
+            // Handle horizontal gridSpan
+            const gridSpanNode = tc.getElementsByTagName('w:gridSpan')[0];
+            const span = gridSpanNode ? parseInt(gridSpanNode.getAttribute('w:val') || '1', 10) : 1;
+            rowCells.push(cellText);
+            for (let s = 1; s < span; s++) rowCells.push('');
+          }
+          if (rowCells.length > 0) rows.push(rowCells);
+        }
+        if (rows.length > 0) blocks.push({ type: 'table', rows });
+      }
+    }
+    return blocks;
+  }
+
+  // --- HWPX Parser (KS X 6101 Open XML Archive) ---
+  async function parseHwpx(arrayBuffer) {
+    const zip = await JSZip.loadAsync(arrayBuffer);
+    const sectionNames = Object.keys(zip.files)
+      .filter(name => /^Contents\/section\d+\.xml$/i.test(name))
+      .sort((a, b) => {
+        const na = parseInt(a.match(/\d+/)[0], 10);
+        const nb = parseInt(b.match(/\d+/)[0], 10);
+        return na - nb;
+      });
+
+    if (sectionNames.length === 0) {
+      throw new Error('HWPX 섹션 XML을 찾을 수 없습니다.');
+    }
+
+    const blocks = [];
+    const parser = new DOMParser();
+
+    function localName(node) {
+      return node.localName || node.nodeName.split(':').pop();
+    }
+
+    function parseHwpTable(tblNode) {
+      const rows = [];
+      for (const tr of tblNode.childNodes) {
+        if (tr.nodeType !== 1 || localName(tr) !== 'tr') continue;
+        const rowCells = [];
+        for (const tc of tr.childNodes) {
+          if (tc.nodeType !== 1 || localName(tc) !== 'tc') continue;
+          const cellLines = [];
+          const collectText = (n) => {
+            if (n.nodeType !== 1) return;
+            const ln = localName(n);
+            if (ln === 'p') {
+              const pTexts = [];
+              const walkP = (pn) => {
+                if (pn.nodeType !== 1) return;
+                if (localName(pn) === 't') pTexts.push(pn.textContent || '');
+                else if (localName(pn) !== 'tbl') {
+                  for (const c of pn.childNodes) walkP(c);
+                }
+              };
+              walkP(n);
+              const joined = pTexts.join('').trim();
+              if (joined) cellLines.push(joined);
+            } else {
+              for (const c of n.childNodes) collectText(c);
+            }
+          };
+          collectText(tc);
+          rowCells.push(cellLines.join('<br>'));
+        }
+        if (rowCells.length > 0) rows.push(rowCells);
+      }
+      return rows;
+    }
+
+    for (const secName of sectionNames) {
+      const xmlStr = await zip.file(secName).async('string');
+      const xmlDoc = parser.parseFromString(xmlStr, 'application/xml');
+      const root = xmlDoc.documentElement;
+
+      for (const pNode of root.childNodes) {
+        if (pNode.nodeType !== 1 || localName(pNode) !== 'p') continue;
+        const paraTexts = [];
+
+        const walkTopP = (node) => {
+          if (node.nodeType !== 1) return;
+          const ln = localName(node);
+          if (ln === 'tbl') {
+            if (paraTexts.join('').trim()) {
+              blocks.push({ type: 'paragraph', text: paraTexts.join('').trim() });
+              paraTexts.length = 0;
+            }
+            const rows = parseHwpTable(node);
+            if (rows.length > 0) blocks.push({ type: 'table', rows });
+          } else if (ln === 't') {
+            paraTexts.push(node.textContent || '');
+          } else {
+            for (const c of node.childNodes) walkTopP(c);
+          }
+        };
+
+        walkTopP(pNode);
+        const finalP = paraTexts.join('').trim();
+        if (finalP) blocks.push({ type: 'paragraph', text: finalP });
+      }
+    }
+    return blocks;
+  }
+
+  // --- PDF Parser (Coordinate-aware Table & Paragraph Reconstruction) ---
+  async function parsePdf(arrayBuffer) {
+    if (!window.pdfjsLib) throw new Error('PDF.js 라이브러리가 로드되지 않았습니다.');
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const blocks = [];
+
+    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+      const page = await pdf.getPage(pageNum);
+      const content = await page.getTextContent();
+      const items = content.items
+        .filter(it => it.str && it.str.trim().length > 0)
+        .map(it => ({
+          str: it.str.trim(),
+          x: it.transform[4],
+          y: it.transform[5],
+          w: it.width || (it.str.length * 6),
+          h: Math.abs(it.transform[3]) || 11
+        }));
+
+      // Cluster into horizontal rows by Y coordinate
+      items.sort((a, b) => b.y - a.y || a.x - b.x);
+      const lines = [];
+      for (const item of items) {
+        const line = lines.find(l => Math.abs(l.y - item.y) <= 5.5);
+        if (line) {
+          line.items.push(item);
+        } else {
+          lines.push({ y: item.y, items: [item] });
+        }
+      }
+
+      // Sort items within each line left-to-right & segment into columns by large gaps
+      const structuredLines = lines.map(line => {
+        line.items.sort((a, b) => a.x - b.x);
+        const cols = [];
+        let currentCol = line.items[0].str;
+        let prevEnd = line.items[0].x + line.items[0].w;
+
+        for (let i = 1; i < line.items.length; i++) {
+          const it = line.items[i];
+          const gap = it.x - prevEnd;
+          if (gap > 24) {
+            cols.push(currentCol.trim());
+            currentCol = it.str;
+          } else {
+            currentCol += (gap > 4 ? ' ' : '') + it.str;
+          }
+          prevEnd = it.x + it.w;
+        }
+        cols.push(currentCol.trim());
+        return { y: line.y, cols, maxH: Math.max(...line.items.map(i => i.h)) };
+      });
+
+      // Group multi-column lines into Markdown tables, single-column into headings/paragraphs
+      let tableBuffer = [];
+      const flushTable = () => {
+        if (tableBuffer.length > 0) {
+          const maxCols = Math.max(...tableBuffer.map(r => r.length));
+          const normalized = tableBuffer.map(r => {
+            const copy = [...r];
+            while (copy.length < maxCols) copy.push('');
+            return copy;
+          });
+          blocks.push({ type: 'table', rows: normalized });
+          tableBuffer = [];
+        }
+      };
+
+      for (const sl of structuredLines) {
+        if (sl.cols.length >= 2) {
+          tableBuffer.push(sl.cols);
+        } else {
+          flushTable();
+          const text = sl.cols[0];
+          if (sl.maxH >= 16 && text.length <= 45) {
+            blocks.push({ type: 'heading', level: 1, text });
+          } else if (sl.maxH >= 13.5 && text.length <= 45) {
+            blocks.push({ type: 'heading', level: 2, text });
+          } else {
+            blocks.push({ type: 'paragraph', text });
+          }
+        }
+      }
+      flushTable();
+    }
+    return blocks;
+  }
+
+  // --- Legacy Binary HWP (v5 OLE + zlib) Parser ---
+  async function parseLegacyHwp(arrayBuffer) {
+    if (!window.CFB || !window.pako) {
+      throw new Error('HWP 파싱 모듈을 불러오지 못했습니다.');
+    }
+    const cfb = CFB.read(new Uint8Array(arrayBuffer), { type: 'array' });
+    const headerEntry = CFB.find(cfb, 'FileHeader');
+    let isCompressed = true;
+    if (headerEntry && headerEntry.content && headerEntry.content.length > 36) {
+      isCompressed = (headerEntry.content[36] & 1) === 1;
+    }
+
+    const sectionEntries = cfb.FileIndex
+      .filter(f => f.name && /^Section\d+$/i.test(f.name) && f.content && f.content.length > 0)
+      .sort((a, b) => parseInt(a.name.match(/\d+/)[0], 10) - parseInt(b.name.match(/\d+/)[0], 10));
+
+    if (sectionEntries.length === 0) {
+      throw new Error('HWP 본문 섹션을 읽을 수 없습니다 (.hwpx로 변환 후 업로드를 권장합니다).');
+    }
+
+    const blocks = [];
+    for (const entry of sectionEntries) {
+      let rawBytes = new Uint8Array(entry.content);
+      if (isCompressed) {
+        try {
+          rawBytes = pako.inflateRaw(rawBytes);
+        } catch (e) {
+          // fallback if already uncompressed
+        }
+      }
+
+      const view = new DataView(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
+      let offset = 0;
+      let pendingTable = null; // { rows, cols, cells: [] }
+
+      while (offset + 4 <= rawBytes.length) {
+        const header = view.getUint32(offset, true);
+        offset += 4;
+        const tagId = header & 0x3FF;
+        let size = (header >> 20) & 0xFFF;
+        if (size === 0xFFF) {
+          if (offset + 4 > rawBytes.length) break;
+          size = view.getUint32(offset, true);
+          offset += 4;
+        }
+        if (offset + size > rawBytes.length) break;
+
+        // HWPTAG_TABLE = 77
+        if (tagId === 77 && size >= 8) {
+          if (pendingTable && pendingTable.cells.length > 0) {
+            blocks.push(buildHwpTableBlock(pendingTable));
+          }
+          const rows = view.getUint16(offset + 4, true);
+          const cols = view.getUint16(offset + 6, true);
+          pendingTable = { rows, cols, cells: [] };
+        }
+
+        // HWPTAG_PARA_TEXT = 67
+        if (tagId === 67) {
+          let chars = [];
+          for (let i = 0; i + 1 < size; i += 2) {
+            const code = view.getUint16(offset + i, true);
+            if (code < 32) {
+              // Extended inline control codes take 8 uint16 units (16 bytes)
+              if ([1, 2, 3, 11, 12, 14, 15, 16, 17, 18, 21, 22, 23].includes(code)) {
+                i += 14;
+              } else if (code === 10 || code === 13) {
+                chars.push('\n');
+              } else if (code === 9) {
+                chars.push(' ');
+              } else if (code === 24) {
+                chars.push('-');
+              } else if (code === 30 || code === 31) {
+                chars.push(' ');
+              }
+            } else {
+              chars.push(String.fromCharCode(code));
+            }
+          }
+          const lineText = chars.join('').trim();
+          if (lineText) {
+            if (pendingTable && pendingTable.cells.length < pendingTable.rows * pendingTable.cols) {
+              pendingTable.cells.push(lineText);
+              if (pendingTable.cells.length === pendingTable.rows * pendingTable.cols) {
+                blocks.push(buildHwpTableBlock(pendingTable));
+                pendingTable = null;
+              }
+            } else {
+              blocks.push({ type: 'paragraph', text: lineText });
+            }
+          }
+        }
+        offset += size;
+      }
+      if (pendingTable && pendingTable.cells.length > 0) {
+        blocks.push(buildHwpTableBlock(pendingTable));
+      }
+    }
+    return blocks;
+  }
+
+  function buildHwpTableBlock(t) {
+    const rows = [];
+    const cols = Math.max(1, t.cols);
+    for (let r = 0; r < t.rows; r++) {
+      const row = [];
+      for (let c = 0; c < cols; c++) {
+        row.push(t.cells[r * cols + c] || '');
+      }
+      rows.push(row);
+    }
+    return { type: 'table', rows };
+  }
+
+  // --- HTML / HTMX Parser ---
+  function parseHtmlToBlocks(htmlStr) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(htmlStr, 'text/html');
+    const blocks = [];
+
+    const walk = (node) => {
+      if (node.nodeType !== 1) return;
+      const tag = node.tagName.toLowerCase();
+      if (['h1', 'h2', 'h3'].includes(tag)) {
+        const text = node.textContent.trim();
+        if (text) blocks.push({ type: 'heading', level: parseInt(tag[1], 10), text });
+      } else if (tag === 'table') {
+        const rows = [];
+        node.querySelectorAll('tr').forEach(tr => {
+          const cells = [];
+          tr.querySelectorAll('th, td').forEach(cell => {
+            cells.push(cell.textContent.trim().replace(/\n+/g, '<br>'));
+          });
+          if (cells.length > 0) rows.push(cells);
+        });
+        if (rows.length > 0) blocks.push({ type: 'table', rows });
+      } else if (['p', 'li', 'div'].includes(tag) && !node.querySelector('table, p, div, h1, h2, h3')) {
+        const text = node.textContent.trim();
+        if (text) blocks.push({ type: 'paragraph', text });
+      } else {
+        for (const child of node.childNodes) walk(child);
+      }
+    };
+    walk(doc.body);
+    return blocks;
+  }
+
+  // --- Plain Text / Markdown Parser ---
+  function parsePlainTextToBlocks(text) {
+    const lines = text.split(/\r?\n/);
+    const blocks = [];
+    let tableRows = [];
+
+    const flush = () => {
+      if (tableRows.length > 0) {
+        blocks.push({ type: 'table', rows: tableRows });
+        tableRows = [];
+      }
+    };
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        flush();
+        continue;
+      }
+      if (line.startsWith('|') && line.endsWith('|')) {
+        if (/^\|[\s\-:|]+\|$/.test(line)) continue; // skip separator
+        const cells = line.slice(1, -1).split('|').map(c => c.trim());
+        tableRows.push(cells);
+      } else {
+        flush();
+        const hMatch = line.match(/^(#{1,3})\s+(.*)$/);
+        if (hMatch) {
+          blocks.push({ type: 'heading', level: hMatch[1].length, text: hMatch[2] });
+        } else {
+          blocks.push({ type: 'paragraph', text: line });
+        }
+      }
+    }
+    flush();
+    return blocks;
+  }
+
+  // =========================================================================
+  // 2. SMART {{VARIABLE}} INJECTION & MARKDOWN SERIALIZATION
+  // =========================================================================
+  function sanitizeVarName(raw) {
+    let clean = raw
+      .replace(/\{\{|\}\}/g, '')
+      .replace(/<br>/gi, ' ')
+      .replace(/[:：\[\]\(\)「」『』*•·\-_]/g, ' ')
+      .trim();
+    // Collapse single-character Korean spaced labels like "성 명" -> "성명", "주 민 등 록 번 호" -> "주민등록번호"
+    if (/^([가-힣]\s+)+[가-힣]$/.test(clean)) {
+      clean = clean.replace(/\s+/g, '');
+    } else {
+      clean = clean.replace(/\s+/g, '_');
+    }
+    return clean || '입력항목';
+  }
+
+  function isEmptyOrPlaceholderCell(val) {
+    if (!val) return true;
+    const stripped = val.replace(/<br>/gi, '').trim();
+    if (!stripped) return true;
+    // Only underscores, dashes, dots, spaces, empty brackets/parens, or unit-only placeholders
+    if (/^[\s_\-─━…\.·\(\)\[\]\{\}]+$/.test(stripped)) return true;
+    if (/^(원|명|건|호|개|일|월|년|세|%|0|0원)$/.test(stripped)) return true;
+    if (/^(년\s*월\s*일|20\s*년\s*월\s*일)$/.test(stripped)) return true;
+    return false;
+  }
+
+  function isLikelyLabelCell(val) {
+    if (!val) return false;
+    const clean = val.replace(/<br>/gi, ' ').trim();
+    if (!clean || clean.includes('{{')) return false;
+    if (clean.length > 24) return false;
+    if (isEmptyOrPlaceholderCell(clean)) return false;
+    if (/^\d+([.,]\d+)?$/.test(clean)) return false; // pure number
+    return true;
+  }
+
+  function injectInlineVariables(text, usedCounts) {
+    const optInline = document.getElementById('optInlineBlanks').checked;
+    const optDummy = document.getElementById('optDummyNames').checked;
+    let out = text;
+
+    const allocVar = (base) => {
+      const name = sanitizeVarName(base);
+      usedCounts[name] = (usedCounts[name] || 0) + 1;
+      return usedCounts[name] === 1 ? `{{${name}}}` : `{{${name}_${usedCounts[name]}}}`;
+    };
+
+    if (optInline) {
+      // 1. Date pattern: (   )년 (  )월 (  )일 or 20  년   월   일
+      out = out.replace(/(\(\s*\)|_{2,}|20\s{2,})년\s*(\(\s*\)|_{2,}|\s{2,})월\s*(\(\s*\)|_{2,}|\s{2,})일/g, () => {
+        return `${allocVar('연도')}년 ${allocVar('월')}월 ${allocVar('일')}일`;
+      });
+
+      // 2. Currency pattern: 금 (      )원 or 금 _______원
+      out = out.replace(/금\s*(\(\s*\)|_{3,}|\[\s*\])\s*원/g, () => {
+        return `금 ${allocVar('금액')}원`;
+      });
+
+      // 3. Label followed by colon & blank: 성명 : ______ or 주소 : (     )
+      out = out.replace(/([가-힣A-Za-z0-9\s]{1,16})\s*[:：]\s*(_{3,}|\(\s*\)|\[\s*\]|「\s*」)/g, (_, label) => {
+        const cleanLabel = label.trim();
+        if (!cleanLabel) return _;
+        return `${cleanLabel} : ${allocVar(cleanLabel)}`;
+      });
+
+      // 4. Remaining standalone underscores or empty parens/brackets
+      out = out.replace(/(_{4,}|\(\s{2,}\)|\[\s{2,}\])/g, () => {
+        return allocVar('입력항목');
+      });
+    }
+
+    if (optDummy) {
+      out = out.replace(/홍\s*길\s*동/g, () => allocVar('성명'));
+      out = out.replace(/\d{6}\s*-\s*[1-4]\d{6}|\d{6}\s*-\s*\*{6,7}/g, () => allocVar('주민등록번호'));
+      out = out.replace(/010\s*-\s*(\d{3,4}|0000|XXXX|\*{4})\s*-\s*(\d{4}|0000|XXXX|\*{4})/gi, () => allocVar('연락처'));
+    }
+
+    return out;
+  }
+
+  function blocksToMarkdownWithVars(blocks) {
+    const optTable = document.getElementById('optTableBlanks').checked;
+    const usedCounts = {};
+    const mdLines = [];
+
+    const allocVar = (base) => {
+      const name = sanitizeVarName(base);
+      usedCounts[name] = (usedCounts[name] || 0) + 1;
+      return usedCounts[name] === 1 ? `{{${name}}}` : `{{${name}_${usedCounts[name]}}}`;
+    };
+
+    for (const block of blocks) {
+      if (block.type === 'heading') {
+        const prefix = '#'.repeat(block.level || 1);
+        mdLines.push(`${prefix} ${injectInlineVariables(block.text, usedCounts)}`);
+        mdLines.push('');
+      } else if (block.type === 'paragraph') {
+        mdLines.push(injectInlineVariables(block.text, usedCounts));
+        mdLines.push('');
+      } else if (block.type === 'table' && block.rows.length > 0) {
+        const colCount = Math.max(...block.rows.map(r => r.length));
+        const matrix = block.rows.map(r => {
+          const row = [...r];
+          while (row.length < colCount) row.push('');
+          return row;
+        });
+
+        if (optTable) {
+          // Case A: Header row (row 0 has labels) + empty data row(s) below
+          const row0Labels = matrix[0].filter(isLikelyLabelCell).length;
+          if (matrix.length >= 2 && row0Labels >= 2 && row0Labels >= Math.ceil(colCount * 0.6)) {
+            for (let r = 1; r < matrix.length; r++) {
+              const emptyCount = matrix[r].filter(isEmptyOrPlaceholderCell).length;
+              if (emptyCount >= Math.ceil(colCount * 0.5)) {
+                for (let c = 0; c < colCount; c++) {
+                  if (isEmptyOrPlaceholderCell(matrix[r][c]) && isLikelyLabelCell(matrix[0][c])) {
+                    matrix[r][c] = allocVar(matrix[0][c]);
+                  }
+                }
+              }
+            }
+          }
+
+          // Case B: Horizontal Key-Value pairs in any row: [Label] | [Empty Cell]
+          for (let r = 0; r < matrix.length; r++) {
+            for (let c = 0; c < colCount - 1; c++) {
+              if (isLikelyLabelCell(matrix[r][c]) && isEmptyOrPlaceholderCell(matrix[r][c + 1])) {
+                matrix[r][c + 1] = allocVar(matrix[r][c]);
+              }
+            }
+          }
+        }
+
+        // Apply inline variable rules to non-empty cells and serialize as Markdown Table
+        const serializedRows = matrix.map(row =>
+          row.map(cell => {
+            const processed = cell.includes('{{') ? cell : injectInlineVariables(cell, usedCounts);
+            return processed.replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>').trim();
+          })
+        );
+
+        mdLines.push(`| ${serializedRows[0].join(' | ')} |`);
+        mdLines.push(`| ${serializedRows[0].map(() => '---').join(' | ')} |`);
+        for (let r = 1; r < serializedRows.length; r++) {
+          mdLines.push(`| ${serializedRows[r].join(' | ')} |`);
+        }
+        mdLines.push('');
+      }
+    }
+
+    return mdLines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  }
+
+  // =========================================================================
+  // 3. VARIABLE EXTRACTION, SIMILARITY CLUSTERING & GLOBAL MERGE
+  // =========================================================================
+  function extractVarsFromText(mdText) {
+    const matches = mdText.match(/\{\{([^{}]+)\}\}/g) || [];
+    return matches.map(m => m.slice(2, -2).trim()).filter(Boolean);
+  }
+
+  function getAllVariableStats() {
+    // Map: varName -> { name, count, docNames: Set<string> }
+    const map = new Map();
+    for (const doc of state.docs) {
+      const vars = extractVarsFromText(doc.markdown);
+      for (const v of vars) {
+        if (!map.has(v)) {
+          map.set(v, { name: v, count: 0, docNames: new Set() });
+        }
+        const entry = map.get(v);
+        entry.count += 1;
+        entry.docNames.add(doc.name);
+      }
+    }
+    return Array.from(map.values());
+  }
+
+  function normalizeForCompare(varName) {
+    // Strip trailing _2, _3 index & underscores/spaces
+    return varName.replace(/_\d+$/, '').replace(/[_\s]/g, '').toLowerCase();
+  }
+
+  function areVarsSimilar(a, b) {
+    if (a === b) return false;
+    const na = normalizeForCompare(a);
+    const nb = normalizeForCompare(b);
+    if (!na || !nb) return false;
+
+    // 1. Same base name (e.g., 성명 vs 성명_2, 신청인_성명 vs 신청인성명)
+    if (na === nb) return true;
+
+    // 2. Same semantic synonym group
+    for (const group of SYNONYM_GROUPS) {
+      const inA = group.some(k => na === k || na.endsWith(k));
+      const inB = group.some(k => nb === k || nb.endsWith(k));
+      if (inA && inB) return true;
+    }
+
+    // 3. Substring containment for >= 2 chars (e.g., 성명 in 채무자성명, 주소 in 현주소)
+    if (na.length >= 2 && nb.length >= 2 && (na.includes(nb) || nb.includes(na))) {
+      return true;
+    }
+
+    // 4. Character bigram Dice coefficient >= 0.65
+    if (na.length >= 2 && nb.length >= 2) {
+      const bigramsA = new Set();
+      for (let i = 0; i < na.length - 1; i++) bigramsA.add(na.slice(i, i + 2));
+      let intersect = 0;
+      for (let i = 0; i < nb.length - 1; i++) {
+        if (bigramsA.has(nb.slice(i, i + 2))) intersect++;
+      }
+      const dice = (2 * intersect) / ((na.length - 1) + (nb.length - 1));
+      if (dice >= 0.65) return true;
+    }
+
+    return false;
+  }
+
+  function findSimilarClusters(varStats) {
+    const names = varStats.map(v => v.name);
+    const visited = new Set();
+    const clusters = [];
+
+    for (let i = 0; i < names.length; i++) {
+      if (visited.has(names[i])) continue;
+      const group = [names[i]];
+      visited.add(names[i]);
+
+      for (let j = i + 1; j < names.length; j++) {
+        if (visited.has(names[j])) continue;
+        if (group.some(member => areVarsSimilar(member, names[j]))) {
+          group.push(names[j]);
+          visited.add(names[j]);
+        }
+      }
+
+      if (group.length >= 2) {
+        // Suggest shortest clean base name as canonical target
+        const suggested = [...group]
+          .map(g => g.replace(/_\d+$/, ''))
+          .sort((a, b) => a.length - b.length)[0];
+        clusters.push({ members: group, suggested });
+      }
+    }
+    return clusters;
+  }
+
+  // Replace variable(s) across ALL uploaded documents
+  function replaceVariablesGlobally(oldNames, newNameRaw) {
+    const cleanNew = sanitizeVarName(newNameRaw);
+    if (!cleanNew) return;
+
+    for (const doc of state.docs) {
+      let updated = doc.markdown;
+      for (const oldName of oldNames) {
+        if (oldName === cleanNew) continue;
+        const pattern = new RegExp(`\\{\\{\\s*${escapeRegExp(oldName)}\\s*\\}\\}`, 'g');
+        updated = updated.replace(pattern, `{{${cleanNew}}}`);
+      }
+      doc.markdown = updated;
+    }
+
+    oldNames.forEach(o => state.checkedVars.delete(o));
+    refreshAllUI();
+    showToast(`{{${cleanNew}}} 변수로 통합 반영되었습니다`);
+  }
+
+  function mergeCheckedVars() {
+    const selected = Array.from(state.checkedVars);
+    if (selected.length < 2) return;
+    const defaultTarget = selected[0].replace(/_\d+$/, '');
+    const target = prompt(
+      `선택한 ${selected.length}개 변수를 하나로 병합합니다.\n통일할 대표 변수명을 입력하세요:`,
+      defaultTarget
+    );
+    if (target && target.trim()) {
+      replaceVariablesGlobally(selected, target.trim());
+    }
+  }
+
+  // =========================================================================
+  // 4. UI RENDERING & INTERACTIONS
+  // =========================================================================
+  function refreshAllUI() {
+    renderFileList();
+    renderCenterEditor();
+    renderVariablesPanel();
+    updateGlobalButtons();
+  }
+
+  function updateGlobalButtons() {
+    const hasDocs = state.docs.length > 0;
+    document.getElementById('btnClearFiles').disabled = !hasDocs;
+    document.getElementById('btnDownloadZip').disabled = !hasDocs;
+    document.getElementById('btnDownloadSchema').disabled = !hasDocs;
+
+    const active = getActiveDoc();
+    document.getElementById('btnCopyMd').disabled = !active;
+    document.getElementById('btnDownloadSingle').disabled = !active;
+    document.getElementById('btnWrapVar').disabled = !active;
+    document.getElementById('btnReparse').disabled = !active;
+  }
+
+  function renderFileList() {
+    const listEl = document.getElementById('fileList');
+    document.getElementById('fileCountBadge').textContent = `${state.docs.length}개`;
+
+    if (state.docs.length === 0) {
+      listEl.innerHTML = `
+        <div class="empty-state" style="font-size:12px;">
+          서식 파일을 업로드하면 자동으로<br/>표와 문단을 분석해 마크다운으로 변환합니다.
+        </div>`;
+      return;
+    }
+
+    listEl.innerHTML = '';
+    for (const doc of state.docs) {
+      const varCount = extractVarsFromText(doc.markdown).length;
+      const item = document.createElement('div');
+      item.className = 'file-item' + (doc.id === state.activeDocId ? ' active' : '');
+      item.onclick = () => {
+        state.activeDocId = doc.id;
+        refreshAllUI();
+      };
+
+      item.innerHTML = `
+        <div class="file-item-top">
+          <span class="ext-tag ext-${escapeHtml(doc.ext)}">${escapeHtml(doc.ext)}</span>
+          <span class="file-name" title="${escapeHtml(doc.name)}">${escapeHtml(doc.name)}</span>
+          <button class="btn-danger-ghost" title="목록에서 제거" onclick="removeDoc(event, '${doc.id}')">✕</button>
+        </div>
+        <div class="file-meta">
+          <span>추출 변수: <strong>${varCount}개</strong></span>
+          <span>${doc.baseName}.md</span>
+        </div>
+      `;
+      listEl.appendChild(item);
+    }
+  }
+
+  function removeDoc(e, id) {
+    e.stopPropagation();
+    state.docs = state.docs.filter(d => d.id !== id);
+    if (state.activeDocId === id) {
+      state.activeDocId = state.docs.length > 0 ? state.docs[0].id : null;
+    }
+    if (!state.docs.some(d => d.ext === 'hwp')) {
+      document.getElementById('hwpNotice').style.display = 'none';
+    }
+    refreshAllUI();
+  }
+
+  function clearAllFiles() {
+    state.docs = [];
+    state.activeDocId = null;
+    state.checkedVars.clear();
+    document.getElementById('hwpNotice').style.display = 'none';
+    refreshAllUI();
+  }
+
+  function renderCenterEditor() {
+    const doc = getActiveDoc();
+    const emptyEl = document.getElementById('editorEmptyState');
+    const previewEl = document.getElementById('mdPreview');
+    const titleEl = document.getElementById('activeFileTitle');
+
+    if (!doc) {
+      titleEl.textContent = '2. 서식 마크다운 변환 결과';
+      emptyEl.style.display = 'flex';
+      mdEditor.style.display = 'none';
+      previewEl.style.display = 'none';
+      return;
+    }
+
+    titleEl.textContent = `2. ${doc.baseName}.md`;
+    emptyEl.style.display = 'none';
+    mdEditor.value = doc.markdown;
+
+    if (state.viewMode === 'code') {
+      mdEditor.style.display = 'block';
+      previewEl.style.display = 'none';
+    } else {
+      mdEditor.style.display = 'none';
+      previewEl.style.display = 'block';
+      renderMarkdownPreview(doc.markdown);
+    }
+  }
+
+  function switchView(mode) {
+    state.viewMode = mode;
+    document.getElementById('tabCode').classList.toggle('active', mode === 'code');
+    document.getElementById('tabPreview').classList.toggle('active', mode === 'preview');
+    renderCenterEditor();
+  }
+
+  function renderMarkdownPreview(md) {
+    const previewEl = document.getElementById('mdPreview');
+    // Highlight {{변수}} badges in preview
+    const highlighted = md.replace(/\{\{([^{}]+)\}\}/g, '<span class="var-chip">{{$1}}</span>');
+    if (window.marked) {
+      previewEl.innerHTML = marked.parse(highlighted, { breaks: true, gfm: true });
+    } else {
+      previewEl.innerHTML = `<pre style="white-space:pre-wrap;">${highlighted}</pre>`;
+    }
+  }
+
+  function wrapSelectionAsVar() {
+    const doc = getActiveDoc();
+    if (!doc) return;
+    if (state.viewMode !== 'code') switchView('code');
+
+    const start = mdEditor.selectionStart;
+    const end = mdEditor.selectionEnd;
+    const selectedText = mdEditor.value.slice(start, end).trim();
+    const suggested = selectedText ? sanitizeVarName(selectedText) : '새변수';
+    const varName = prompt('삽입할 {{변수}} 이름을 입력하세요:', suggested);
+    if (!varName || !varName.trim()) return;
+
+    const token = `{{${sanitizeVarName(varName)}}}`;
+    mdEditor.setRangeText(token, start, end, 'end');
+    doc.markdown = mdEditor.value;
+    refreshAllUI();
+    showToast(`${token} 변수가 추가되었습니다`);
+  }
+
+  function reparseCurrentFile() {
+    const doc = getActiveDoc();
+    if (!doc) return;
+    doc.markdown = blocksToMarkdownWithVars(doc.rawBlocks);
+    refreshAllUI();
+    showToast('현재 체크박스 옵션 기준으로 서식을 다시 변환했습니다');
+  }
+
+  function renderVariablesPanel() {
+    const varStats = getAllVariableStats();
+    document.getElementById('varCountBadge').textContent = `${varStats.length}개`;
+
+    // 1. Render Similarity Merge Clusters
+    const clusters = findSimilarClusters(varStats);
+    const simBox = document.getElementById('similarityBox');
+    const simList = document.getElementById('similarityClusters');
+    document.getElementById('clusterCountBadge').textContent = `${clusters.length}건`;
+
+    if (clusters.length > 0) {
+      simBox.style.display = 'block';
+      simList.innerHTML = '';
+      clusters.forEach((cluster, idx) => {
+        const card = document.createElement('div');
+        card.className = 'cluster-card';
+        const tagsHtml = cluster.members
+          .map(m => `<span class="cluster-tag">{{${escapeHtml(m)}}}</span>`)
+          .join('');
+        card.innerHTML = `
+          <div class="cluster-tags">${tagsHtml}</div>
+          <div class="cluster-action">
+            <input type="text" id="clusterTarget_${idx}" value="${escapeHtml(cluster.suggested)}" />
+            <button class="btn-sm btn-accent" onclick="applyClusterMerge(${idx})">병합</button>
+          </div>
+        `;
+        card.dataset.members = JSON.stringify(cluster.members);
+        card.id = `clusterCard_${idx}`;
+        simList.appendChild(card);
+      });
+    } else {
+      simBox.style.display = 'none';
+    }
+
+    // 2. Render Filterable Master Variable List
+    const query = document.getElementById('varSearchInput').value.trim().toLowerCase();
+    const filtered = varStats.filter(v => {
+      if (!query) return true;
+      const inName = v.name.toLowerCase().includes(query);
+      const inDocs = Array.from(v.docNames).some(d => d.toLowerCase().includes(query));
+      return inName || inDocs;
+    });
+
+    const varListEl = document.getElementById('varList');
+    if (varStats.length === 0) {
+      varListEl.innerHTML = `
+        <div class="empty-state" style="font-size:12px;">
+          모든 업로드 서식에서 추출된 <code>{{변수}}</code>가<br/>이곳에 통합 정리됩니다.
+        </div>`;
+      document.getElementById('btnMergeSelected').disabled = true;
+      return;
+    }
+
+    varListEl.innerHTML = '';
+    for (const item of filtered) {
+      const row = document.createElement('div');
+      row.className = 'var-row';
+      const checked = state.checkedVars.has(item.name) ? 'checked' : '';
+      const docsArr = Array.from(item.docNames);
+      const sourcesHtml = docsArr
+        .map(dn => `<span class="source-pill" title="${escapeHtml(dn)}">${escapeHtml(dn)}</span>`)
+        .join('');
+
+      row.innerHTML = `
+        <div class="var-row-top">
+          <input type="checkbox" ${checked} onchange="toggleVarCheck('${escapeHtml(item.name)}', this.checked)" />
+          <input type="text" class="var-name-input" value="${escapeHtml(item.name)}"
+            title="수정 후 Enter 또는 포커스 해제 시 모든 서식에 일괄 반영"
+            onchange="replaceVariablesGlobally(['${escapeHtml(item.name)}'], this.value)" />
+          <span class="badge" title="전체 등장 횟수">${item.count}회</span>
+        </div>
+        <div class="var-sources">
+          <span>서식(${docsArr.length}):</span> ${sourcesHtml}
+        </div>
+      `;
+      varListEl.appendChild(row);
+    }
+
+    document.getElementById('btnMergeSelected').disabled = state.checkedVars.size < 2;
+  }
+
+  function applyClusterMerge(idx) {
+    const card = document.getElementById(`clusterCard_${idx}`);
+    const input = document.getElementById(`clusterTarget_${idx}`);
+    if (!card || !input) return;
+    const members = JSON.parse(card.dataset.members);
+    replaceVariablesGlobally(members, input.value);
+  }
+
+  function toggleVarCheck(varName, isChecked) {
+    if (isChecked) state.checkedVars.add(varName);
+    else state.checkedVars.delete(varName);
+    document.getElementById('btnMergeSelected').disabled = state.checkedVars.size < 2;
+  }
+
+  // =========================================================================
+  // 5. COPY & DOWNLOAD (.MD, SCHEMA, BATCH .ZIP)
+  // =========================================================================
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function copyCurrentMd() {
+    const doc = getActiveDoc();
+    if (!doc) return;
+    navigator.clipboard.writeText(doc.markdown).then(() => {
+      showToast(`${doc.baseName}.md 클립보드 복사 완료`);
+    });
+  }
+
+  function downloadCurrentMd() {
+    const doc = getActiveDoc();
+    if (!doc) return;
+    const blob = new Blob([doc.markdown], { type: 'text/markdown;charset=utf-8' });
+    triggerDownload(blob, `${doc.baseName}.md`);
+  }
+
+  function buildSchemaReport() {
+    const stats = getAllVariableStats();
+    const jsonObj = {
+      generatedAt: new Date().toISOString(),
+      totalDocuments: state.docs.length,
+      totalUniqueVariables: stats.length,
+      variables: stats.map(s => ({
+        key: s.name,
+        placeholder: `{{${s.name}}}`,
+        occurrences: s.count,
+        documents: Array.from(s.docNames)
+      }))
+    };
+
+    const mdLines = [
+      '# 통합 {{변수}} 매핑 사전',
+      '',
+      '| 변수명 | 치환 태그 | 등장 횟수 | 사용된 서식 |',
+      '| --- | --- | --- | --- |',
+      ...stats.map(s =>
+        `| ${s.name} | \`{{${s.name}}}\` | ${s.count}회 | ${Array.from(s.docNames).join(', ')} |`
+      ),
+      ''
+    ];
+    return {
+      jsonText: JSON.stringify(jsonObj, null, 2),
+      mdText: mdLines.join('\n')
+    };
+  }
+
+  function downloadSchemaOnly() {
+    if (state.docs.length === 0) return;
+    const { mdText } = buildSchemaReport();
+    const blob = new Blob([mdText], { type: 'text/markdown;charset=utf-8' });
+    triggerDownload(blob, '통합_변수_매핑목록.md');
+  }
+
+  async function downloadAllZip() {
+    if (state.docs.length === 0) return;
+    const zip = new JSZip();
+    const usedNames = new Set();
+
+    for (const doc of state.docs) {
+      let fileName = `${doc.baseName}.md`;
+      let counter = 2;
+      while (usedNames.has(fileName)) {
+        fileName = `${doc.baseName}_${counter++}.md`;
+      }
+      usedNames.add(fileName);
+      zip.file(fileName, doc.markdown);
+    }
+
+    const { jsonText, mdText } = buildSchemaReport();
+    zip.file('_variables_schema.json', jsonText);
+    zip.file('_통합_변수_매핑목록.md', mdText);
+
+    const blob = await zip.generateAsync({ type: 'blob' });
+    triggerDownload(blob, `서식_마크다운_변환결과_${state.docs.length}건.zip`);
+    showToast(`총 ${state.docs.length}개 .md 서식 및 변수 매핑 사전 ZIP 다운로드 완료`);
+  }
+</script>
+</body>
+</html>
